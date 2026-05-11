@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TabScribe</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header>
+      <h1>TabScribe</h1>
+      <button id="btn-settings" class="icon-btn" title="Settings">⚙</button>
+    </header>
+
+    <!-- Settings panel (hidden by default) -->
+    <section id="settings-panel" class="panel hidden">
+      <div class="panel-header">
+        <button id="btn-settings-back" class="icon-btn" title="Back">←</button>
+        <span class="panel-title">Settings</span>
+      </div>
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="general">General</button>
+        <button class="tab-btn" data-tab="dictionary">Dictionary</button>
+        <button class="tab-btn" data-tab="maintenance">Maintenance</button>
+      </div>
+
+      <div class="tab-content" data-tab="general">
+        <label for="input-apikey">Gemini API Key</label>
+        <input type="password" id="input-apikey" placeholder="AIza..." autocomplete="off">
+
+        <div class="row">
+          <label for="select-model">Model</label>
+          <button id="btn-refresh-models" class="small-btn" title="Refresh model list">↻</button>
+        </div>
+        <select id="select-model">
+          <option value="">— save key first —</option>
+        </select>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="input-include-mic" checked>
+          <label for="input-include-mic">Include my microphone in recording</label>
+        </div>
+        <button id="btn-grant-mic" class="secondary-btn" style="margin-bottom: 8px;">Grant microphone permission</button>
+      </div>
+
+      <div class="tab-content hidden" data-tab="dictionary">
+        <p class="tab-intro">Names, terms, and acronyms that should be spelled correctly in transcripts. One per line. Sent to Gemini with every transcription.</p>
+        <textarea id="input-dictionary" rows="8" placeholder="Daniel Semerjyan&#10;TabScribe&#10;Anna Kowalska — Product Manager&#10;K8s = Kubernetes"></textarea>
+        <p class="tab-hint">Tip: you can add context after a dash or "=" to help disambiguation, e.g. <code>Tom — our CTO</code>.</p>
+      </div>
+
+      <div class="tab-content hidden" data-tab="maintenance">
+        <p class="tab-intro">Clean up old recordings to free local storage. Audio files take the most space.</p>
+        <button id="btn-delete-old" class="secondary-btn" style="width: 100%;">Delete recordings older than 3 days</button>
+      </div>
+
+      <div id="settings-status"></div>
+      <button id="btn-save-settings" class="primary-btn">Save</button>
+    </section>
+
+    <!-- Main panel -->
+    <section id="main-panel" class="panel">
+      <!-- Setup banner (shown when not ready) -->
+      <div id="setup-banner" class="setup-banner hidden">
+        <div class="setup-title">⚙ Setup required</div>
+        <ul id="setup-checklist" class="setup-checklist"></ul>
+        <button id="btn-open-setup" class="primary-btn">Open settings</button>
+      </div>
+
+      <!-- Record controls -->
+      <div id="record-section">
+        <button id="btn-record" class="record-btn">
+          <span class="dot"></span>
+          <span id="btn-record-label">Record tab</span>
+        </button>
+        <div id="record-timer" class="timer hidden">00:00</div>
+      </div>
+
+      <!-- Recordings list -->
+      <div id="recordings-section">
+        <div id="recordings-empty" class="empty-state hidden">No recordings yet</div>
+        <ul id="recordings-list"></ul>
+        <button id="btn-toggle-older" class="link-btn hidden">Show older recordings</button>
+      </div>
+    </section>
+
+    <!-- Transcript detail view -->
+    <section id="detail-panel" class="panel hidden">
+      <div class="detail-header">
+        <button id="btn-back" class="icon-btn">←</button>
+        <h2 id="detail-title"></h2>
+      </div>
+      <div id="detail-status"></div>
+
+      <details id="participants-details">
+        <summary>Participants (helps Gemini label speakers)</summary>
+        <textarea id="input-participants" placeholder="One name per line:&#10;Anna&#10;Tomek&#10;Kasia" rows="3"></textarea>
+        <div class="participants-actions">
+          <button id="btn-save-participants" class="small-btn">Save</button>
+          <span id="participants-hint">After saving, click "Re-transcribe" below to apply names.</span>
+        </div>
+      </details>
+
+      <div id="detail-transcript" class="transcript-box"></div>
+      <div class="detail-actions">
+        <button id="btn-copy" class="primary-btn" disabled>Copy Markdown</button>
+        <button id="btn-resume" class="secondary-btn">▶ Resume recording</button>
+        <button id="btn-retranscribe" class="secondary-btn">Re-transcribe</button>
+        <button id="btn-download-audio" class="secondary-btn">Download Audio</button>
+        <button id="btn-delete" class="danger-btn">Delete</button>
+      </div>
+    </section>
+  </div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>
