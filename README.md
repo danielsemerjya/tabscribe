@@ -1,7 +1,9 @@
 # TabScribe
 
-**Record any browser tab — get a clean, speaker-labeled transcript.**
-Bring your own Gemini API key. Audio stays on your machine.
+**Free and open-source. Record any browser tab — get a clean, speaker-labeled transcript.**
+The only thing you need is a Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey) (free tier works).
+
+> No subscription. No account. No backend. No telemetry. Just a Chrome extension and your own key.
 
 ---
 
@@ -9,10 +11,18 @@ Bring your own Gemini API key. Audio stays on your machine.
 
 Other meeting transcribers run on remote servers, charge monthly, or require a native desktop app. TabScribe is none of those things.
 
+- **100% free, MIT-licensed.** No paid tier, no trial limits, no "premium features". The whole codebase is here.
+- **Free Gemini tier is usually enough.** A free Google AI Studio key handles typical personal use. Heavy users pay Google directly — pennies per hour on `gemini-3-flash-preview`.
 - **Local-first.** Audio and transcripts live in your browser. The only outbound request is to Gemini, with your own key.
-- **Pay-per-use, not per-month.** A typical hour-long meeting costs a few cents on `gemini-3-flash-preview`.
 - **No install ceremony.** It's a single unpacked Chrome extension. No native binary, no build step, no sign-up.
 - **Readable code.** Vanilla JS, no bundler, ~1000 lines total. Fork it, change it, audit it.
+
+## What you'll need
+
+That's it. Two things, both free.
+
+1. **Google Chrome** (or any Chromium-based browser that supports Manifest V3 extensions)
+2. **A free Gemini API key** from [Google AI Studio](https://aistudio.google.com/app/apikey) — sign in with Google, click "Create API key", copy
 
 ## What it does
 
