@@ -21,6 +21,7 @@ const btnRecordLabel = document.getElementById('btn-record-label');
 const recordTimer = document.getElementById('record-timer');
 const recordingsList = document.getElementById('recordings-list');
 const recordingsEmpty = document.getElementById('recordings-empty');
+const inputSearch = document.getElementById('input-search');
 
 const btnBack = document.getElementById('btn-back');
 const btnSettingsBack = document.getElementById('btn-settings-back');
@@ -45,6 +46,7 @@ let recordingStartedAt = null;
 let isRecording = false;
 let showAllRecordings = false;
 let setupReady = false;
+let searchQuery = '';
 
 // Settings tabs
 document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -299,21 +301,39 @@ function updateTimer() {
 
 // Recordings list
 async function renderRecordingsList() {
-  const recordings = await getAllRecordings();
-  recordingsList.innerHTML = '';
+  const all = await getAllRecordings();
+  const query = searchQuery.trim().toLowerCase();
+  const recordings = query
+    ? all.filter((r) => (r.title || '').toLowerCase().includes(query))
+    : all;
 
+  recordingsList.innerHTML = '';
   const toggleBtn = document.getElementById('btn-toggle-older');
 
+  if (all.length === 0) {
+    recordingsEmpty.textContent = 'No recordings yet';
+    recordingsEmpty.classList.remove('hidden');
+    toggleBtn.classList.add('hidden');
+    return;
+  }
   if (recordings.length === 0) {
+    recordingsEmpty.textContent = 'No recordings match your search';
     recordingsEmpty.classList.remove('hidden');
     toggleBtn.classList.add('hidden');
     return;
   }
   recordingsEmpty.classList.add('hidden');
 
-  const visible = showAllRecordings ? recordings : recordings.slice(0, VISIBLE_RECORDINGS);
+  // While searching, show all matches; otherwise apply the older-than-N collapse
+  const showAll = showAllRecordings || query.length > 0;
+  const visible = showAll ? recordings : recordings.slice(0, VISIBLE_RECORDINGS);
   for (const rec of visible) {
     recordingsList.appendChild(buildRecordingItem(rec));
+  }
+
+  if (query) {
+    toggleBtn.classList.add('hidden');
+    return;
   }
 
   const olderCount = recordings.length - VISIBLE_RECORDINGS;
@@ -326,6 +346,11 @@ async function renderRecordingsList() {
     toggleBtn.classList.add('hidden');
   }
 }
+
+inputSearch.addEventListener('input', () => {
+  searchQuery = inputSearch.value;
+  renderRecordingsList();
+});
 
 function buildRecordingItem(rec) {
   const li = document.createElement('li');

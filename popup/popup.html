@@ -38,16 +38,22 @@
           <option value="">— save key first —</option>
         </select>
 
-        <div class="checkbox-row">
-          <input type="checkbox" id="input-include-mic" checked>
-          <label for="input-include-mic">Include my microphone in recording</label>
-        </div>
+        <label class="toggle-row">
+          <span class="toggle">
+            <input type="checkbox" id="input-include-mic" checked>
+            <span class="toggle-slider"></span>
+          </span>
+          <span class="toggle-label">Include my microphone in recording</span>
+        </label>
         <button id="btn-grant-mic" class="secondary-btn" style="margin-bottom: 8px;">Grant microphone permission</button>
 
-        <div class="checkbox-row">
-          <input type="checkbox" id="input-require-participants">
-          <label for="input-require-participants">Require participant list before transcription</label>
-        </div>
+        <label class="toggle-row">
+          <span class="toggle">
+            <input type="checkbox" id="input-require-participants">
+            <span class="toggle-slider"></span>
+          </span>
+          <span class="toggle-label">Require participant list before transcription</span>
+        </label>
       </div>
 
       <div class="tab-content hidden" data-tab="dictionary">
@@ -85,6 +91,7 @@
 
       <!-- Recordings list -->
       <div id="recordings-section">
+        <input type="search" id="input-search" class="search-input" placeholder="Search recordings…" autocomplete="off">
         <div id="recordings-empty" class="empty-state hidden">No recordings yet</div>
         <ul id="recordings-list"></ul>
         <button id="btn-toggle-older" class="link-btn hidden">Show older recordings</button>

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-05-12
+- Added: live search box on the main view; filters the recordings list by title as you type (case-insensitive substring match). While searching, the "show older" collapse is bypassed so old matches are visible too. (`popup/popup.html` `#input-search`, `popup/popup.js` `renderRecordingsList`, `popup/popup.css` `.search-input`)
+- Changed: boolean settings ("Include microphone", "Require participant list") rendered as iOS-style toggle switches in a clickable card row instead of plain HTML checkboxes; switch sits on the left of the label. (`popup/popup.html`, `popup/popup.css` `.toggle-row` / `.toggle`)
 - Added: setting "Require participant list before transcription". When on, recordings are parked at status `awaiting_participants` after stop; saving participants in the detail view auto-fires transcription. (`popup/popup.html`, `popup/popup.js`, `popup/popup.css`, `background/service_worker.js`)
 - Added: estimated transcription cost in USD, computed from Gemini `usageMetadata` and a per-model price table. Shown next to "Transcript ready" in the detail view, with model + token counts on hover. (`lib/gemini.js` `MODEL_PRICING` / `estimateCostUsd`, `lib/storage.js` `updateTranscript`, `background/service_worker.js`, `popup/popup.js` `formatCostUsd`)
 - Changed: Gemini transcription prompt no longer asks for a Summary section. Output is Participants + Transcript only. (`lib/gemini.js`)
