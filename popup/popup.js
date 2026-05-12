@@ -372,11 +372,20 @@ async function renderDetail(id) {
   const statusMap = {
     recorded: 'Waiting for transcription…',
     transcribing: 'Transcribing…',
-    done: 'Transcript ready',
+    done: rec.costUsd != null
+      ? `Transcript ready · ${formatCostUsd(rec.costUsd)}`
+      : 'Transcript ready',
     error: `Error: ${rec.error || 'Unknown error'}`
   };
   detailStatus.textContent = statusMap[rec.status] || rec.status;
   detailStatus.className = rec.status;
+  if (rec.status === 'done' && rec.costUsd != null) {
+    const inT = rec.usage?.promptTokenCount ?? '?';
+    const outT = rec.usage?.candidatesTokenCount ?? '?';
+    detailStatus.title = `${rec.transcriptionModel || ''} · ${inT} in / ${outT} out tokens`;
+  } else {
+    detailStatus.title = '';
+  }
 
   btnCopy.disabled = !rec.transcript;
   btnDownloadAudio.disabled = !rec.audioBlob;
@@ -503,6 +512,13 @@ async function handleSwMessage(msg) {
 
 function statusLabel(status) {
   return { recorded: 'Recorded', transcribing: 'Transcribing…', done: 'Done', error: 'Error' }[status] || status;
+}
+
+function formatCostUsd(cost) {
+  if (cost == null) return '';
+  if (cost < 0.01) return `$${cost.toFixed(4)}`;
+  if (cost < 1) return `$${cost.toFixed(3)}`;
+  return `$${cost.toFixed(2)}`;
 }
 
 function escapeHtml(str) {

@@ -220,8 +220,12 @@ async function runTranscription(id, audioBlob, mimeType) {
     const recording = await getRecording(id);
     const participants = recording?.participants || '';
     const dictionary = (await getSetting('dictionary')) || '';
-    const transcript = await transcribeAudio(apiKey, model, blob, { participants, dictionary });
-    await updateTranscript(id, transcript);
+    const result = await transcribeAudio(apiKey, model, blob, { participants, dictionary });
+    await updateTranscript(id, result.transcript, {
+      usage: result.usage,
+      costUsd: result.costUsd,
+      model: result.model
+    });
     notifyPopup({ type: 'TRANSCRIPT_READY', recordingId: id });
   } catch (err) {
     await updateStatus(id, 'error', err.message);
