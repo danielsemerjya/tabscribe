@@ -147,6 +147,15 @@ async function handleStopRecording() {
 
   notifyPopup({ type: 'RECORDING_STOPPED', recordingId: id });
 
+  const requireParticipants = (await getSetting('requireParticipants')) === true;
+  const recording = await getRecording(id);
+  const hasParticipants = !!(recording?.participants && recording.participants.trim());
+  if (requireParticipants && !hasParticipants) {
+    await updateStatus(id, 'awaiting_participants');
+    notifyPopup({ type: 'STATUS_CHANGED', recordingId: id, status: 'awaiting_participants' });
+    return { ok: true, recordingId: id, awaitingParticipants: true };
+  }
+
   await runTranscription(id, audioBlob, mimeType);
 
   return { ok: true, recordingId: id };

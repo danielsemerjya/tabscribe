@@ -13,6 +13,7 @@ const btnSaveSettings = document.getElementById('btn-save-settings');
 const settingsStatus = document.getElementById('settings-status');
 const inputIncludeMic = document.getElementById('input-include-mic');
 const btnGrantMic = document.getElementById('btn-grant-mic');
+const inputRequireParticipants = document.getElementById('input-require-participants');
 const inputDictionary = document.getElementById('input-dictionary');
 
 const btnRecord = document.getElementById('btn-record');
@@ -56,11 +57,13 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 
 // Init
 async function init() {
-  const [apiKey, model, includeMic, dictionary] = await Promise.all([
-    getSetting('apiKey'), getSetting('model'), getSetting('includeMic'), getSetting('dictionary')
+  const [apiKey, model, includeMic, dictionary, requireParticipants] = await Promise.all([
+    getSetting('apiKey'), getSetting('model'), getSetting('includeMic'), getSetting('dictionary'),
+    getSetting('requireParticipants')
   ]);
   if (apiKey) inputApiKey.value = apiKey;
   inputIncludeMic.checked = includeMic !== false;
+  inputRequireParticipants.checked = requireParticipants === true;
   inputDictionary.value = dictionary || '';
 
   if (apiKey) {
@@ -177,6 +180,7 @@ btnSaveSettings.addEventListener('click', async () => {
     await setSetting('apiKey', key);
     await setSetting('model', selectModel.value);
     await setSetting('includeMic', inputIncludeMic.checked);
+    await setSetting('requireParticipants', inputRequireParticipants.checked);
     await setSetting('dictionary', inputDictionary.value);
     showSettingsStatus('Saved', 'ok');
     await refreshSetupState();
@@ -372,6 +376,7 @@ async function renderDetail(id) {
   const statusMap = {
     recorded: 'Waiting for transcription…',
     transcribing: 'Transcribing…',
+    awaiting_participants: 'Add participants below, then save to start transcription',
     done: rec.costUsd != null
       ? `Transcript ready · ${formatCostUsd(rec.costUsd)}`
       : 'Transcript ready',
@@ -379,6 +384,11 @@ async function renderDetail(id) {
   };
   detailStatus.textContent = statusMap[rec.status] || rec.status;
   detailStatus.className = rec.status;
+
+  const participantsDetails = document.getElementById('participants-details');
+  if (rec.status === 'awaiting_participants') {
+    participantsDetails.open = true;
+  }
   if (rec.status === 'done' && rec.costUsd != null) {
     const inT = rec.usage?.promptTokenCount ?? '?';
     const outT = rec.usage?.candidatesTokenCount ?? '?';
@@ -423,7 +433,23 @@ btnDownloadAudio.addEventListener('click', async () => {
 
 btnSaveParticipants.addEventListener('click', async () => {
   if (!currentDetailId) return;
-  await updateParticipants(currentDetailId, inputParticipants.value);
+  const value = inputParticipants.value;
+  await updateParticipants(currentDetailId, value);
+
+  const rec = await getRecording(currentDetailId);
+  const hasValue = !!(value && value.trim());
+  if (rec?.status === 'awaiting_participants' && hasValue) {
+    participantsHint.textContent = 'Saved. Starting transcription…';
+    const result = await chrome.runtime.sendMessage({ type: 'RETRANSCRIBE', recordingId: currentDetailId });
+    if (result?.error) {
+      alert(result.error);
+      participantsHint.textContent = 'After saving, click "Re-transcribe" below to apply names.';
+      return;
+    }
+    await renderDetail(currentDetailId);
+    return;
+  }
+
   participantsHint.textContent = 'Saved. Click "Re-transcribe" to apply.';
   setTimeout(() => {
     participantsHint.textContent = 'After saving, click "Re-transcribe" below to apply names.';
@@ -511,7 +537,13 @@ async function handleSwMessage(msg) {
 }
 
 function statusLabel(status) {
-  return { recorded: 'Recorded', transcribing: 'Transcribing…', done: 'Done', error: 'Error' }[status] || status;
+  return {
+    recorded: 'Recorded',
+    transcribing: 'Transcribing…',
+    awaiting_participants: 'Needs participants',
+    done: 'Done',
+    error: 'Error'
+  }[status] || status;
 }
 
 function formatCostUsd(cost) {

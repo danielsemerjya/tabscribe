@@ -395,6 +395,7 @@ header h1 {
 
 .status-recorded { background: #e8f0fe; color: #1a73e8; }
 .status-transcribing { background: #fef7e0; color: #f9ab00; }
+.status-awaiting_participants { background: #fef7e0; color: #b06000; }
 .status-done { background: #e6f4ea; color: #188038; }
 .status-error { background: #fce8e6; color: #d93025; }
 
