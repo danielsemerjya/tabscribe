@@ -1,11 +1,13 @@
 import { transcribeAudio, listModels } from '../lib/gemini.js';
 import {
   saveRecording, updateAudioBlob, updateTranscript,
-  updateStatus, getRecording, getSetting, setSetting
+  updateStatus, getRecording, getSetting, setSetting,
+  getPendingAudio, clearPendingAudio
 } from '../lib/storage.js';
 
 let activeRecordingId = null;
 let activeTabId = null;
+let recordingStartedAt = null;
 let resumeBaseBlob = null;
 
 // Auto-save when the recorded tab is closed
@@ -41,7 +43,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       handleStopRecording().then(sendResponse).catch((err) => sendResponse({ error: err.message }));
       return true;
     case 'GET_STATUS':
-      sendResponse({ recording: activeRecordingId !== null, recordingId: activeRecordingId });
+      sendResponse({
+        recording: activeRecordingId !== null,
+        recordingId: activeRecordingId,
+        startedAt: recordingStartedAt
+      });
       return false;
     case 'LIST_MODELS':
       listModels(msg.apiKey).then(sendResponse).catch((err) => sendResponse({ error: err.message }));
@@ -87,11 +93,12 @@ async function handleStartRecording(tabId) {
   const title = tab.title || `Recording ${new Date().toLocaleString()}`;
   activeRecordingId = id;
   activeTabId = tabId;
+  recordingStartedAt = Date.now();
 
   await saveRecording({
     id,
     title,
-    createdAt: Date.now(),
+    createdAt: recordingStartedAt,
     audioBlob: null,
     mimeType: 'audio/webm;codecs=opus'
   });
@@ -100,11 +107,12 @@ async function handleStartRecording(tabId) {
   notifyPopup({
     type: 'RECORDING_STARTED',
     recordingId: id,
+    startedAt: recordingStartedAt,
     micEnabled: result.micEnabled,
     micError: result.micError
   });
 
-  return { ok: true, recordingId: id, micEnabled: result.micEnabled, micError: result.micError };
+  return { ok: true, recordingId: id, startedAt: recordingStartedAt, micEnabled: result.micEnabled, micError: result.micError };
 }
 
 async function handleStopRecording() {
@@ -112,6 +120,7 @@ async function handleStopRecording() {
   const id = activeRecordingId;
   activeRecordingId = null;
   activeTabId = null;
+  recordingStartedAt = null;
   const baseBlob = resumeBaseBlob;
   resumeBaseBlob = null;
 
@@ -119,21 +128,26 @@ async function handleStopRecording() {
 
   console.log('[sw] sending OFFSCREEN_STOP');
   const result = await chrome.runtime.sendMessage({ type: 'OFFSCREEN_STOP' });
-  console.log('[sw] offscreen stop result:', result ? { ok: result.ok, error: result.error, dataLen: result.audioData?.length } : 'null');
+  console.log('[sw] offscreen stop result:', result ? { ok: result.ok, error: result.error, size: result.size } : 'null');
   if (!result || result.error) throw new Error(result?.error || 'No response from offscreen');
-  if (!result.audioData || result.audioData.length === 0) throw new Error('Empty audio data returned from offscreen');
+  if (!result.size) throw new Error('Empty audio captured');
 
-  const newBlob = new Blob([new Uint8Array(result.audioData)], { type: result.mimeType });
+  const pending = await getPendingAudio();
+  if (!pending?.audioBlob) throw new Error('Pending audio missing from IndexedDB');
+  const newBlob = pending.audioBlob;
+  const mimeType = pending.mimeType || result.mimeType;
+
   const audioBlob = baseBlob
-    ? new Blob([baseBlob, newBlob], { type: result.mimeType })
+    ? new Blob([baseBlob, newBlob], { type: mimeType })
     : newBlob;
   console.log('[sw] audio blob size:', audioBlob.size, baseBlob ? `(resumed; base was ${baseBlob.size})` : '');
   await updateAudioBlob(id, audioBlob);
+  await clearPendingAudio();
   console.log('[sw] audio blob saved for', id);
 
   notifyPopup({ type: 'RECORDING_STOPPED', recordingId: id });
 
-  await runTranscription(id, audioBlob, result.mimeType);
+  await runTranscription(id, audioBlob, mimeType);
 
   return { ok: true, recordingId: id };
 }
@@ -162,6 +176,7 @@ async function handleResumeRecording(recordingId, tabId) {
 
   activeRecordingId = recordingId;
   activeTabId = tabId;
+  recordingStartedAt = Date.now();
   resumeBaseBlob = recording.audioBlob;
 
   await updateStatus(recordingId, 'recorded');
@@ -170,12 +185,13 @@ async function handleResumeRecording(recordingId, tabId) {
   notifyPopup({
     type: 'RECORDING_STARTED',
     recordingId,
+    startedAt: recordingStartedAt,
     micEnabled: result.micEnabled,
     micError: result.micError,
     resumed: true
   });
 
-  return { ok: true, recordingId, micEnabled: result.micEnabled, micError: result.micError };
+  return { ok: true, recordingId, startedAt: recordingStartedAt, micEnabled: result.micEnabled, micError: result.micError };
 }
 
 async function handleRetranscribe(recordingId) {

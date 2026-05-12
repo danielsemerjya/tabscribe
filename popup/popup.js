@@ -40,7 +40,7 @@ const OLD_THRESHOLD_DAYS = 3;
 
 let currentDetailId = null;
 let timerInterval = null;
-let timerSeconds = 0;
+let recordingStartedAt = null;
 let isRecording = false;
 let showAllRecordings = false;
 let setupReady = false;
@@ -69,7 +69,7 @@ async function init() {
 
   const status = await chrome.runtime.sendMessage({ type: 'GET_STATUS' });
   if (status?.recording) {
-    setRecordingUI(true);
+    setRecordingUI(true, status.startedAt);
   }
 
   await refreshSetupState();
@@ -257,7 +257,7 @@ btnRecord.addEventListener('click', async () => {
       } else if (result?.micEnabled === false && inputIncludeMic.checked) {
         alert('Warning: microphone is OFF for this recording. Grant permission in Settings.');
       }
-      setRecordingUI(true);
+      setRecordingUI(true, result?.startedAt);
       await renderRecordingsList();
     } catch (err) {
       alert(err.message);
@@ -267,17 +267,18 @@ btnRecord.addEventListener('click', async () => {
   }
 });
 
-function setRecordingUI(recording) {
+function setRecordingUI(recording, startedAt = null) {
   isRecording = recording;
   btnRecord.classList.toggle('recording', recording);
   btnRecordLabel.textContent = recording ? 'Stop recording' : 'Record tab';
 
   if (recording) {
-    timerSeconds = 0;
+    recordingStartedAt = startedAt || Date.now();
     recordTimer.classList.remove('hidden');
     updateTimer();
     timerInterval = setInterval(updateTimer, 1000);
   } else {
+    recordingStartedAt = null;
     clearInterval(timerInterval);
     timerInterval = null;
     recordTimer.classList.add('hidden');
@@ -285,9 +286,10 @@ function setRecordingUI(recording) {
 }
 
 function updateTimer() {
-  timerSeconds++;
-  const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
-  const s = String(timerSeconds % 60).padStart(2, '0');
+  if (!recordingStartedAt) return;
+  const elapsed = Math.floor((Date.now() - recordingStartedAt) / 1000);
+  const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+  const s = String(elapsed % 60).padStart(2, '0');
   recordTimer.textContent = `${m}:${s}`;
 }
 
@@ -448,7 +450,7 @@ btnResume.addEventListener('click', async () => {
       alert(`Warning: microphone not captured.\n${result.micError}`);
     }
     showMain();
-    setRecordingUI(true);
+    setRecordingUI(true, result?.startedAt);
     await renderRecordingsList();
   } finally {
     btnResume.disabled = false;
@@ -484,7 +486,7 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 async function handleSwMessage(msg) {
   if (msg.type === 'RECORDING_STARTED') {
-    setRecordingUI(true);
+    setRecordingUI(true, msg.startedAt);
     await renderRecordingsList();
   }
   if (msg.type === 'RECORDING_STOPPED') {

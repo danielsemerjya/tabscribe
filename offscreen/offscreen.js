@@ -1,3 +1,5 @@
+import { savePendingAudio, clearPendingAudio } from '../lib/storage.js';
+
 let mediaRecorder = null;
 let audioContext = null;
 let tabStream = null;
@@ -44,6 +46,8 @@ async function cleanup() {
 
 async function startRecording(streamId, includeMic = true) {
   await cleanup();
+  // Drop any leftover pending blob from a previous (possibly crashed) session
+  try { await clearPendingAudio(); } catch {}
 
   // 1. Capture tab audio
   tabStream = await navigator.mediaDevices.getUserMedia({
@@ -116,14 +120,21 @@ async function stopRecording() {
 
   return new Promise((resolve) => {
     mediaRecorder.onstop = async () => {
-      const blob = new Blob(chunks, { type: 'audio/webm;codecs=opus' });
-      const arrayBuffer = await blob.arrayBuffer();
-      const uint8 = new Uint8Array(arrayBuffer);
+      const mimeType = 'audio/webm;codecs=opus';
+      const blob = new Blob(chunks, { type: mimeType });
       console.log('[offscreen] final blob size:', blob.size);
 
-      await cleanup();
+      try {
+        await savePendingAudio(blob, mimeType);
+      } catch (err) {
+        console.error('[offscreen] failed to persist pending audio:', err);
+        await cleanup();
+        resolve({ error: `Failed to persist audio: ${err.message}` });
+        return;
+      }
 
-      resolve({ ok: true, audioData: Array.from(uint8), mimeType: 'audio/webm;codecs=opus' });
+      await cleanup();
+      resolve({ ok: true, size: blob.size, mimeType });
     };
     mediaRecorder.stop();
   });
